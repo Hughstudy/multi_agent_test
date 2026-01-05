@@ -82,9 +82,7 @@ class SessionMetrics:
             return 0.0
 
         # Count agents that contributed
-        contributing_agents = sum(
-            1 for m in self.agent_metrics.values() if m.action_count > 0
-        )
+        contributing_agents = sum(1 for m in self.agent_metrics.values() if m.action_count > 0)
         return contributing_agents / len(get_all_agent_roles())
 
 
@@ -176,9 +174,7 @@ class MetricsCollector:
                 metrics.agent_metrics[action.target_agent] = AgentMetrics(role=action.target_agent)
             metrics.agent_metrics[action.target_agent].handoffs_received += 1
 
-    def record_phase_transition(
-        self, session_id: str, old_phase: str, new_phase: str
-    ) -> None:
+    def record_phase_transition(self, session_id: str, old_phase: str, new_phase: str) -> None:
         """Record a phase transition.
 
         Args:
@@ -250,8 +246,12 @@ class MetricsCollector:
             "handoffs_received": agent_metrics.handoffs_received,
             "avg_response_time": agent_metrics.avg_response_time,
             "actions_breakdown": agent_metrics.actions_taken,
-            "first_action": agent_metrics.first_action_time.isoformat() if agent_metrics.first_action_time else None,
-            "last_action": agent_metrics.last_action_time.isoformat() if agent_metrics.last_action_time else None,
+            "first_action": agent_metrics.first_action_time.isoformat()
+            if agent_metrics.first_action_time
+            else None,
+            "last_action": agent_metrics.last_action_time.isoformat()
+            if agent_metrics.last_action_time
+            else None,
         }
 
     def get_session_summary(self, session_id: str) -> Optional[Dict[str, Any]]:
@@ -280,8 +280,7 @@ class MetricsCollector:
             "completion_rate": metrics.completion_rate,
             "phase_history": [(p, t.isoformat()) for p, t in metrics.phase_history],
             "agents": [
-                self.get_agent_summary(session_id, role)
-                for role in metrics.agent_metrics.keys()
+                self.get_agent_summary(session_id, role) for role in metrics.agent_metrics.keys()
             ],
         }
 
@@ -291,24 +290,18 @@ class MetricsCollector:
         Returns:
             Global metrics dict
         """
-        active_sessions = sum(
-            1 for m in self._session_metrics.values() if m.end_time is None
-        )
+        active_sessions = sum(1 for m in self._session_metrics.values() if m.end_time is None)
 
         avg_session_duration = None
-        completed_sessions = [
-            m for m in self._session_metrics.values() if m.end_time is not None
-        ]
+        completed_sessions = [m for m in self._session_metrics.values() if m.end_time is not None]
         if completed_sessions:
             total_duration = sum(
-                (m.duration.total_seconds() or 0)
-                for m in completed_sessions
+                (m.duration.total_seconds() if m.duration else 0) for m in completed_sessions
             )
             avg_session_duration = total_duration / len(completed_sessions)
 
         completion_rate = (
-            self._global_metrics["completed_sessions"] /
-            self._global_metrics["total_sessions"]
+            self._global_metrics["completed_sessions"] / self._global_metrics["total_sessions"]
             if self._global_metrics["total_sessions"] > 0
             else 0.0
         )

@@ -53,7 +53,7 @@ class RetryResult:
     success: bool
     attempts: int
     total_delay: float
-    result: Optional[T] = None
+    result: Any = None
     error: Optional[Exception] = None
     error_classification: Optional[ErrorClassification] = None
 
@@ -229,9 +229,7 @@ class CircuitBreaker:
         self._last_failure_time = datetime.now(timezone.utc)
 
         if self._failure_count >= self.failure_threshold:
-            logger.warning(
-                f"Circuit breaker opening after {self._failure_count} failures"
-            )
+            logger.warning(f"Circuit breaker opening after {self._failure_count} failures")
             self._state = "open"
 
 
@@ -267,13 +265,13 @@ class RetryManager:
     @classmethod
     async def execute(
         cls,
-        operation: Callable[..., T],
+        operation: Callable[..., Any],
         *args: Any,
         config: Optional[RetryConfig] = None,
         policy: Optional[RetryPolicy] = None,
         circuit_breaker_key: Optional[str] = None,
         **kwargs: Any,
-    ) -> T:
+    ) -> Any:
         """
         Execute operation with retry logic.
 
@@ -318,9 +316,7 @@ class RetryManager:
                     cb = cls._get_circuit_breaker(circuit_breaker_key)
                     cb.record_success()
 
-                logger.debug(
-                    f"Operation succeeded on attempt {attempt}/{config.max_retries}"
-                )
+                logger.debug(f"Operation succeeded on attempt {attempt}/{config.max_retries}")
                 return result
 
             except Exception as e:
@@ -340,6 +336,10 @@ class RetryManager:
                         f"Error classification: {classification.value}. Not retrying."
                     )
                     raise
+
+                # Delay is guaranteed to be float when should_retry is True
+                if delay is None:
+                    delay = config.initial_delay
 
                 logger.warning(
                     f"Operation failed on attempt {attempt}/{config.max_retries}. "

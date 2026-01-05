@@ -26,8 +26,8 @@ This document defines the complete architecture, API contracts, and module integ
 │                       Web Frontend                          │
 │                    (HTML/CSS/JS + WebSocket)                │
 └────────────────────────────┬────────────────────────────────┘
-                             │ WebSocket/HTTP
-                             ▼
+                              │ WebSocket/HTTP
+                              ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                    FastAPI Backend                          │
 │  ┌──────────────────────────────────────────────────────┐  │
@@ -35,6 +35,7 @@ This document defines the complete architecture, API contracts, and module integ
 │  │  - POST /api/chat (start conversation)               │  │
 │  │  - GET /api/state/{session_id} (get state)           │  │
 │  │  - GET /api/files/{session_id} (download files)      │  │
+│  │  - GET /api/metrics (get metrics)                   │  │
 │  └──────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │           WebSocket Endpoint /ws/chat                │  │
@@ -46,8 +47,9 @@ This document defines the complete architecture, API contracts, and module integ
 │                   Orchestrator                               │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │                    Router                             │  │
-│  │  - Determines next agent based on action             │  │
-│  │  - Handles dynamic routing logic                    │  │
+│  │  - Intelligent routing with pattern detection       │  │
+│  │  - Ping-pong prevention                         │  │
+│  │  - Blocked progress detection                     │  │
 │  └──────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │                  Flow Manager                         │  │
@@ -59,11 +61,13 @@ This document defines the complete architecture, API contracts, and module integ
                      │
          ┌───────────┼───────────┐
          ▼           ▼           ▼
-┌─────────────┐ ┌─────────┐ ┌─────────┐
-│    Agents   │ │  State   │ │  LLM    │
-│  PM/MGR/    │ │  Store   │ │ Client  │
-│  ENG/TST    │ │          │ │         │
-└─────────────┘ └─────────┘ └─────────┘
+ ┌─────────────┐ ┌─────────┐ ┌─────────┐
+ │    Agents   │ │  State   │ │  LLM    │
+ │  PM/MGR/    │ │  Store   │ │ Client  │
+ │  ENG/TST    │ │          │ │         │
+ │  +Registry  │ │          │ │         │
+ │  +Metrics   │ │          │ │         │
+ └─────────────┘ └─────────┘ └─────────┘
        │              │           │
        └──────────────┼───────────┘
                       ▼
@@ -71,6 +75,14 @@ This document defines the complete architecture, API contracts, and module integ
                │  File       │
                │  Writer     │
                └─────────────┘
+                      │
+                      ▼
+               ┌─────────────────────┐
+               │  Core Services     │
+               │  ├─ Retry Mgr     │
+               │  ├─ Collaboration  │
+               │  └─ Utils         │
+               └─────────────────────┘
 ```
 
 ### Module Dependencies
@@ -79,9 +91,13 @@ This document defines the complete architecture, API contracts, and module integ
 main.py
   ├─> orchestrator.orchestrator
   │     ├─> agents.base (import all agents)
+  │     ├─> agents.registry (agent metadata)
+  │     ├─> agents.collaboration (handoff context)
+  │     ├─> agents.metrics (analytics)
   │     ├─> orchestrator.router
   │     ├─> orchestrator.flow_manager
   │     ├─> core.state
+  │     ├─> core.retry (retry management)
   │     └─> llm.client
   ├─> output.writer
   └─> core.state
@@ -89,17 +105,35 @@ main.py
 agents.base
   ├─> llm.client
   ├─> core.state
-  └─> core.context_manager
+  ├─> core.context_manager
+  ├─> agents.collaboration (handoff context)
+  └─> agents.registry (metadata)
+
+agents.collaboration
+  ├─> core.state
+  └─> agents.registry
+
+agents.metrics
+  ├─> core.state
+  └─> agents.registry
 
 orchestrator.router
-  └─> core.state
+  ├─> core.state
+  └─> agents.registry
 
 orchestrator.flow_manager
   ├─> core.state
   └─> core.context_manager
 
+core.retry
+  └─> core.exceptions
+
+llm.client
+  ├─> core.retry (RetryManager)
+  └─> core.exceptions
+
 output.writer
-  └─> output.templates
+  └─> utils.helpers
 ```
 
 ---
@@ -470,12 +504,15 @@ from typing import Dict, Optional
 from src.core.state import ProjectState, AgentMessage, AgentAction
 from src.agents.base import BaseAgent
 from src.llm.client import LLMClient
+from src.core.retry import RetryManager
+from src.agents.metrics import MetricsCollector
 
 class Orchestrator:
     """Main orchestrator for multi-agent system
 
     Note: Files are stored in-memory in ProjectState during agent conversations.
     FileWriter is used by the API layer to persist files when requested.
+    Integrates with RetryManager for resilience and MetricsCollector for analytics.
     """
 
     def __init__(self):
@@ -485,6 +522,7 @@ class Orchestrator:
         self.flow_manager = FlowManager()
         self.state_manager = StateManager()
         self.llm_client = LLMClient()
+        self.metrics_collector: Optional[MetricsCollector] = None
     
     async def start_session(self, requirement: str) -> str:
         """
@@ -523,7 +561,7 @@ class Orchestrator:
     
     async def continue_conversation(self, session_id: str) -> Optional[AgentAction]:
         """
-        Continue conversation automatically
+        Continue conversation automatically with retry logic
         
         Args:
             session_id: Session identifier
@@ -532,13 +570,21 @@ class Orchestrator:
             AgentAction if conversation continues, None if complete
         """
         pass
+    
+    def get_session_metrics(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """Get metrics for a specific session"""
+        pass
+    
+    def get_global_metrics(self) -> Dict[str, Any]:
+        """Get global metrics across all sessions"""
+        pass
 ```
 
 ### Router Class
 
 ```python
 class Router:
-    """Routes messages between agents"""
+    """Routes messages between agents with intelligent pattern detection"""
     
     def determine_next_agent(
         self,
@@ -556,6 +602,59 @@ class Router:
         
         Returns:
             Next agent role or None (conversation complete)
+        """
+        pass
+    
+    def determine_next_agent_with_context(
+        self,
+        current_agent: str,
+        action: AgentAction,
+        state: ProjectState,
+        conversation_history: List[AgentMessage]
+    ) -> Optional[str]:
+        """
+        Determine next agent with conversation pattern awareness
+        
+        Args:
+            current_agent: Current agent role
+            action: Action taken by current agent
+            state: Current project state
+            conversation_history: Recent conversation history
+        
+        Returns:
+            Next agent role or None (conversation complete)
+        """
+        pass
+    
+    def detect_ping_pong(
+        self,
+        current_agent: str,
+        conversation_history: List[AgentMessage]
+    ) -> Optional[set]:
+        """
+        Detect A→B→A→B ping-pong patterns
+        
+        Args:
+            current_agent: Current agent role
+            conversation_history: Recent conversation history
+        
+        Returns:
+            Set of agents in ping-pong loop or None
+        """
+        pass
+    
+    def detect_blocked_progress(
+        self,
+        conversation_history: List[AgentMessage]
+    ) -> bool:
+        """
+        Detect if conversation is stuck in clarification/handoff loops
+        
+        Args:
+            conversation_history: Recent conversation history
+        
+        Returns:
+            True if progress is blocked
         """
         pass
     
@@ -610,6 +709,98 @@ class FlowManager:
 ---
 
 ## Module Contracts
+
+### Retry Management Module (`src/core/retry.py`)
+
+```python
+class RetryStrategy(Enum):
+    """Retry strategy types."""
+    EXPONENTIAL_BACKOFF = "exponential_backoff"
+    LINEAR_BACKOFF = "linear_backoff"
+    FIXED_DELAY = "fixed_delay"
+    IMMEDIATE = "immediate"
+
+class ErrorClassification(Enum):
+    """Error classification for retry decisions."""
+    RETRYABLE = "retryable"
+    NON_RETRYABLE = "non_retryable"
+    CRITICAL = "critical"
+
+@dataclass
+class RetryConfig:
+    """Configuration for retry behavior."""
+    max_retries: int = 3
+    initial_delay: float = 1.0
+    max_delay: float = 60.0
+    backoff_multiplier: float = 2.0
+    jitter: bool = True
+    strategy: RetryStrategy = RetryStrategy.EXPONENTIAL_BACKOFF
+
+class RetryPolicy(ABC):
+    """Base class for retry policies."""
+    
+    @abstractmethod
+    def should_retry(
+        self, attempt: int, error: Exception, config: RetryConfig
+    ) -> Tuple[bool, Optional[float]]:
+        """Determine if operation should be retry."""
+        pass
+    
+    @abstractmethod
+    def classify_error(self, error: Exception) -> ErrorClassification:
+        """Classify error for retry decisions."""
+        pass
+
+class CircuitBreaker:
+    """Circuit breaker pattern for preventing cascading failures."""
+    
+    def __init__(
+        self,
+        failure_threshold: int = 5,
+        success_threshold: int = 2,
+        timeout: timedelta = timedelta(seconds=60),
+    ):
+        """Initialize circuit breaker."""
+        pass
+    
+    def is_open(self) -> bool:
+        """Check if circuit is open (blocking requests)."""
+        pass
+    
+    def record_success(self):
+        """Record a successful operation."""
+        pass
+    
+    def record_failure(self):
+        """Record a failed operation."""
+        pass
+
+class RetryManager:
+    """Centralized retry management with configurable strategies."""
+    
+    @classmethod
+    async def execute(
+        cls,
+        operation: Callable[..., T],
+        *args: Any,
+        config: Optional[RetryConfig] = None,
+        policy: Optional[RetryPolicy] = None,
+        circuit_breaker_key: Optional[str] = None,
+        **kwargs: Any,
+    ) -> T:
+        """Execute operation with retry logic."""
+        pass
+    
+    @classmethod
+    def configure(
+        cls,
+        max_retries: Optional[int] = None,
+        initial_delay: Optional[float] = None,
+        strategy: Optional[RetryStrategy] = None,
+    ) -> None:
+        """Configure default retry behavior."""
+        pass
+```
 
 ### LLM Client Module (`src/llm/client.py`)
 
@@ -754,6 +945,189 @@ class ContextManager:
     def estimate_tokens(self, text: str) -> int:
         """Estimate token count for text"""
         pass
+```
+
+### Agent Registry Module (`src/agents/registry.py`)
+
+```python
+@dataclass(frozen=True)
+class AgentCapability:
+    """Describes an agent's capability."""
+    action: str
+    description: str
+    produces_artifacts: bool
+    required_phase: str
+
+@dataclass(frozen=True)
+class AgentMetadata:
+    """Metadata about an agent."""
+    role: str
+    name: str
+    color: str
+    description: str
+    capabilities: List[AgentCapability]
+    can_initiate: bool
+    can_receive_from_user: bool
+
+def get_agent_metadata(role: str) -> AgentMetadata:
+    """Get metadata for an agent role."""
+    pass
+
+def get_all_agent_roles() -> List[str]:
+    """Get list of all valid agent roles."""
+    pass
+
+def get_agent_capabilities(role: str) -> List[AgentCapability]:
+    """Get capabilities for an agent."""
+    pass
+
+def can_agent_perform_action(role: str, action: str) -> bool:
+    """Check if an agent can perform a specific action."""
+    pass
+
+def get_agents_for_phase(phase: str) -> List[str]:
+    """Get agents that can work in a given phase."""
+    pass
+
+def get_valid_handoff_targets(from_role: str) -> List[str]:
+    """Get valid handoff targets for an agent."""
+    pass
+
+def validate_handoff(from_role: str, to_role: str) -> bool:
+    """Validate that a handoff between agents is allowed."""
+    pass
+```
+
+### Agent Collaboration Module (`src/agents/collaboration.py`)
+
+```python
+class CollaborationContext:
+    """Context about agent collaboration and handoffs."""
+    
+    def __init__(self):
+        """Initialize collaboration context."""
+        pass
+    
+    def add_contribution(self, agent: str, contribution: str) -> None:
+        """Record agent contribution."""
+        pass
+    
+    def add_handoff(self, from_agent: str, to_agent: str, reason: str) -> None:
+        """Record handoff between agents."""
+        pass
+    
+    def add_artifact(self, agent: str, artifact_type: str) -> None:
+        """Record artifact creation."""
+        pass
+    
+    def get_collaboration_summary(self) -> str:
+        """Get enhanced summary of collaboration with actionable context."""
+        pass
+
+def build_collaboration_context(
+    state: ProjectState,
+    current_agent: str,
+    handoff_history: Optional[List[dict]] = None,
+) -> CollaborationContext:
+    """Build collaboration context from project state."""
+    pass
+
+def get_agent_workflow_status(state: ProjectState, agent_role: str) -> str:
+    """Get workflow status for an agent."""
+    pass
+
+def build_agent_handoff_note(
+    from_agent: str,
+    to_agent: str,
+    state: ProjectState,
+    additional_context: Optional[str] = None,
+) -> str:
+    """Build a handoff note between agents."""
+    pass
+
+def validate_agent_handoff(from_agent: str, to_agent: str, state: ProjectState) -> tuple[bool, Optional[str]]:
+    """Validate if a handoff is appropriate given current state."""
+    pass
+```
+
+### Agent Metrics Module (`src/agents/metrics.py`)
+
+```python
+@dataclass
+class AgentMetrics:
+    """Metrics for a single agent."""
+    role: str
+    message_count: int = 0
+    action_count: int = 0
+    total_tokens_used: int = 0
+    avg_response_time: float = 0.0
+    actions_taken: Dict[str, int] = field(default_factory=dict)
+    artifacts_created: int = 0
+    handoffs_sent: int = 0
+    handoffs_received: int = 0
+    first_action_time: Optional[datetime] = None
+    last_action_time: Optional[datetime] = None
+
+@dataclass
+class SessionMetrics:
+    """Metrics for a complete session."""
+    session_id: str
+    start_time: datetime
+    end_time: Optional[datetime] = None
+    total_messages: int = 0
+    total_actions: int = 0
+    phase_transitions: int = 0
+    final_phase: str = "requirements"
+    is_complete: bool = False
+    agent_metrics: Dict[str, AgentMetrics] = field(default_factory=dict)
+    phase_history: List[tuple[str, datetime]] = field(default_factory=list)
+
+class MetricsCollector:
+    """Collects and analyzes agent metrics."""
+    
+    def start_session(self, session_id: str) -> SessionMetrics:
+        """Start tracking a new session."""
+        pass
+    
+    def record_message(self, session_id: str, message: AgentMessage) -> None:
+        """Record a message in session."""
+        pass
+    
+    def record_action(
+        self,
+        session_id: str,
+        agent: str,
+        action: AgentAction,
+        response_time: float = 0.0,
+    ) -> None:
+        """Record an action taken by an agent."""
+        pass
+    
+    def record_phase_transition(
+        self, session_id: str, old_phase: str, new_phase: str
+    ) -> None:
+        """Record a phase transition."""
+        pass
+    
+    def end_session(self, session_id: str, is_complete: bool = False) -> None:
+        """End a session and calculate final metrics."""
+        pass
+    
+    def get_session_metrics(self, session_id: str) -> Optional[SessionMetrics]:
+        """Get metrics for a specific session."""
+        pass
+    
+    def get_session_summary(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """Get comprehensive summary for a session."""
+        pass
+    
+    def get_global_metrics(self) -> Dict[str, Any]:
+        """Get global metrics across all sessions."""
+        pass
+
+def get_metrics_collector() -> MetricsCollector:
+    """Get global metrics collector instance."""
+    pass
 ```
 
 ### File Writer Module (`src/output/writer.py`)
@@ -1202,7 +1576,11 @@ class AgentError(Exception):
 
 class LLMError(AgentError):
     """LLM client errors"""
-    pass
+    def __init__(self, message: str, agent: str = "unknown", attempt: int = 0):
+        self.message = message
+        self.agent = agent
+        self.attempt = attempt
+        super().__init__(message)
 
 class StateError(AgentError):
     """State management errors"""
@@ -1216,6 +1594,65 @@ class ValidationError(AgentError):
     """Validation errors"""
     pass
 ```
+
+### Error Response Format
+
+```json
+{
+  "type": "error",
+  "data": {
+    "error_type": "LLMError",
+    "message": "Failed to get LLM response",
+    "details": {
+      "agent": "pm",
+      "session_id": "uuid-string",
+      "attempt": 2
+    }
+  },
+  "timestamp": "2026-01-01T12:00:00Z"
+}
+```
+
+### Error Handling Strategy
+
+1. **LLM Errors**: Retry with exponential backoff via RetryManager
+   - Max 3 retries by default (configurable)
+   - Circuit breaker prevents cascading failures
+   - Error classification (RETRYABLE, NON_RETRYABLE, CRITICAL)
+   - Intelligent delay calculation with jitter
+
+2. **State Errors**: Log and return user-friendly message
+
+3. **Routing Errors**: Default to manager for review, with pattern detection:
+   - Ping-pong prevention
+   - Blocked progress detection
+   - Manager escalation for stuck workflows
+
+4. **Validation Errors**: Return specific validation messages with:
+   - Pydantic model validation
+   - Path traversal prevention
+   - Input sanitization
+
+### Circuit Breaker Pattern
+
+The system implements a circuit breaker to prevent cascading failures:
+
+- **Closed**: Normal operation, requests pass through
+- **Open**: Failure threshold exceeded, requests blocked
+- **Half-Open**: Testing recovery, limited requests allowed
+
+Configuration:
+- `failure_threshold`: 5 failures before opening
+- `success_threshold`: 2 successes to close
+- `timeout`: 60 seconds before attempting recovery
+
+### Retry Strategies
+
+Supported retry strategies:
+1. **Exponential Backoff** (default): 1s, 2s, 4s, 8s...
+2. **Linear Backoff**: 1s, 2s, 3s, 4s...
+3. **Fixed Delay**: Always wait initial_delay seconds
+4. **Immediate**: No delay between retries
 
 ### Error Response Format
 
@@ -1265,6 +1702,6 @@ class ValidationError(AgentError):
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** 2026-01-01  
-**Status:** Complete
+**Document Version:** 2.0
+**Last Updated:** 2026-01-05
+**Status:** Enhanced with retry management, collaboration, and metrics modules
