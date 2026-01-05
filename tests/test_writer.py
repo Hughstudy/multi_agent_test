@@ -4,7 +4,6 @@ import os
 import pytest
 import tempfile
 import shutil
-from pathlib import Path
 
 from src.output.writer import FileWriter
 

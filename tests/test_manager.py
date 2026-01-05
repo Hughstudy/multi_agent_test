@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.agents.manager import TechnicalManagerAgent
-from src.core.state import ProjectState, AgentMessage, AgentAction
+from src.core.state import ProjectState, AgentMessage
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def test_manager_system_prompt(manager_agent):
     assert "Technical Manager" in prompt
     assert "review" in prompt
     assert "approve" in prompt
-    assert "Review Checklist" in prompt
+    assert "Review Criteria" in prompt
 
 
 def test_manager_context_limit(manager_agent):
@@ -163,7 +163,7 @@ async def test_manager_includes_full_context(manager_agent, mock_llm_client):
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await manager_agent.process("Review project", state, [])
+    await manager_agent.process("Review project", state, [])
 
     call_args = mock_llm_client.structured_completion.call_args
     messages = call_args.kwargs["messages"]
@@ -196,7 +196,7 @@ async def test_manager_with_conversation_history(manager_agent, mock_llm_client)
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await manager_agent.process("Continue review", state, history)
+    await manager_agent.process("Continue review", state, history)
 
     mock_llm_client.structured_completion.assert_called_once()
     call_args = mock_llm_client.structured_completion.call_args

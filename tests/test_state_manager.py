@@ -1,7 +1,7 @@
 """State manager tests."""
 
 import pytest
-from src.core.state import StateManager, ProjectState, AgentMessage
+from src.core.state import StateManager, AgentMessage
 
 
 @pytest.fixture

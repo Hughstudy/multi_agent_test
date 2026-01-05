@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.agents.tester import QATesterAgent
-from src.core.state import ProjectState, AgentMessage, AgentAction
+from src.core.state import ProjectState, AgentMessage
 
 
 @pytest.fixture
@@ -278,7 +278,7 @@ async def test_tester_includes_code_in_context(tester_agent, mock_llm_client):
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await tester_agent.process("Review", state, [])
+    await tester_agent.process("Review", state, [])
 
     call_args = mock_llm_client.structured_completion.call_args
     messages = call_args.kwargs["messages"]
@@ -311,7 +311,7 @@ async def test_tester_with_conversation_history(tester_agent, mock_llm_client):
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await tester_agent.process("Continue", state, history)
+    await tester_agent.process("Continue", state, history)
 
     call_args = mock_llm_client.structured_completion.call_args
     messages = call_args.kwargs["messages"]

@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.agents.engineer import SoftwareEngineerAgent
-from src.core.state import ProjectState, AgentMessage, AgentAction
+from src.core.state import ProjectState, AgentMessage
 
 
 @pytest.fixture
@@ -271,7 +271,7 @@ async def test_engineer_includes_prd_in_context(engineer_agent, mock_llm_client)
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await engineer_agent.process("Write code", state, [])
+    await engineer_agent.process("Write code", state, [])
 
     call_args = mock_llm_client.structured_completion.call_args
     messages = call_args.kwargs["messages"]
@@ -303,7 +303,7 @@ async def test_engineer_with_conversation_history(engineer_agent, mock_llm_clien
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await engineer_agent.process("Continue", state, history)
+    await engineer_agent.process("Continue", state, history)
 
     call_args = mock_llm_client.structured_completion.call_args
     messages = call_args.kwargs["messages"]

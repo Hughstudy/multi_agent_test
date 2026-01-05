@@ -2,7 +2,6 @@
 
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
-from datetime import datetime, timezone
 
 from src.orchestrator.orchestrator import Orchestrator
 from src.core.state import ProjectState, AgentMessage, AgentAction, StateManager
@@ -73,7 +72,7 @@ async def test_start_session_creates_state_with_requirement(orchestrator, mock_s
     """Test that start_session creates state with initial requirement."""
     requirement = "Build a task management API"
 
-    session_id = await orchestrator.start_session(requirement)
+    await orchestrator.start_session(requirement)
 
     call_args = mock_state_manager.create_state.call_args
     session_id_arg = call_args.args[0]
@@ -335,10 +334,11 @@ async def test_router_determines_next_agent(orchestrator, mock_state_manager):
 
     mock_state_manager.get_state.return_value = state
 
+    # Manager can perform review action
     action = AgentAction(
-        thought="PRD complete",
-        action="produce_prd",
-        content="PRD",
+        thought="PRD looks good",
+        action="review",
+        content="Approved",
     )
 
     with patch.object(orchestrator.router, "determine_next_agent", return_value="manager"):
@@ -390,7 +390,9 @@ async def test_process_message_handles_unknown_session(orchestrator, mock_state_
     """Test that process_message handles unknown session gracefully."""
     mock_state_manager.get_state.return_value = None
 
-    with pytest.raises(ValueError, match="Session not found"):
+    from src.core.exceptions import StateError
+
+    with pytest.raises(StateError, match="Session not found"):
         await orchestrator.process_message("unknown-session", "Message", "user")
 
 
@@ -399,5 +401,184 @@ async def test_get_state_handles_unknown_session(orchestrator, mock_state_manage
     """Test that get_state handles unknown session gracefully."""
     mock_state_manager.get_state.return_value = None
 
-    with pytest.raises(ValueError, match="Session not found"):
+    from src.core.exceptions import StateError
+
+    with pytest.raises(StateError, match="Session not found"):
         await orchestrator.get_state("unknown-session")
+
+
+@pytest.mark.asyncio
+async def test_handoff_history_tracking(orchestrator, mock_state_manager):
+    """Test that agent handoffs are recorded."""
+    session_id = "test-session"
+    state = ProjectState(
+        session_id=session_id,
+        requirement="Build a calculator",
+        conversation=[],
+    )
+
+    mock_state_manager.get_state.return_value = state
+    await orchestrator.start_session("Build a calculator")
+
+    # Create an action with target_agent
+    action = AgentAction(
+        thought="Handing off to manager",
+        action="produce_prd",
+        content="PRD done",
+        target_agent="manager",
+    )
+
+    with patch.object(orchestrator.agents["pm"], "process", return_value=action):
+        await orchestrator.process_message(session_id, "Build a calculator", "user")
+
+    handoffs = orchestrator.get_handoff_history(session_id)
+    assert len(handoffs) == 1
+    assert handoffs[0]["from"] == "pm"
+    assert handoffs[0]["to"] == "manager"
+    assert handoffs[0]["reason"] == "produce_prd"
+    assert "timestamp" in handoffs[0]
+
+
+@pytest.mark.asyncio
+async def test_get_session_summary(orchestrator, mock_state_manager):
+    """Test getting session summary."""
+
+    session_id = "test-session"
+    state = ProjectState(
+        session_id=session_id,
+        requirement="Build a calculator",
+        prd="PRD content",
+        architecture="Architecture content",
+        code_files={"main.py": "code"},
+        tests={"test_main.py": "tests"},
+        active_phase="testing",
+        conversation=[],
+    )
+
+    mock_state_manager.get_state.return_value = state
+    await orchestrator.start_session("Build a calculator")
+
+    summary = await orchestrator.get_session_summary(session_id)
+
+    assert summary["session_id"] == session_id
+    assert summary["requirement"] == "Build a calculator"
+    assert summary["active_phase"] == "testing"
+    assert summary["progress"] == 0.75  # testing phase
+    assert summary["message_count"] == 0  # Empty conversation
+    assert summary["artifacts"]["prd"] is True
+    assert summary["artifacts"]["architecture"] is True
+    assert summary["artifacts"]["code_files"] == ["main.py"]
+    assert summary["artifacts"]["tests"] == ["test_main.py"]
+    assert "created_at" in summary
+    assert "updated_at" in summary
+
+
+@pytest.mark.asyncio
+async def test_retry_logic_on_llm_error(orchestrator, mock_state_manager):
+    """Test retry logic when LLM error occurs."""
+    session_id = "test-session"
+    state = ProjectState(
+        session_id=session_id,
+        requirement="Build a calculator",
+        conversation=[],
+    )
+
+    mock_state_manager.get_state.return_value = state
+    await orchestrator.start_session("Build a calculator")
+
+    from src.core.exceptions import LLMError
+
+    action = AgentAction(
+        thought="Done",
+        action="produce_prd",
+        content="PRD",
+    )
+
+    # Fail twice, then succeed
+    call_count = 0
+
+    async def failing_process(*args, **kwargs):
+        nonlocal call_count
+        call_count += 1
+        if call_count < 3:
+            raise LLMError("API error", agent="pm", attempt=call_count)
+        return action
+
+    with patch.object(orchestrator.agents["pm"], "process", side_effect=failing_process):
+        result = await orchestrator.process_message(session_id, "Build a calculator", "user")
+
+    assert result.action == "produce_prd"
+    assert call_count == 3  # Two failures + one success
+
+
+@pytest.mark.asyncio
+async def test_session_timeout_check(orchestrator, mock_state_manager):
+    """Test that session timeout is checked."""
+    from datetime import datetime, timezone, timedelta
+    from src.core.exceptions import StateError
+
+    # Create an expired session
+    expired_time = datetime.now(timezone.utc) - timedelta(hours=25)
+    session_id = "test-session"
+    state = ProjectState(
+        session_id=session_id,
+        requirement="Build API",
+        created_at=expired_time,
+        conversation=[],
+    )
+
+    mock_state_manager.get_state.return_value = state
+
+    with pytest.raises(StateError, match="Session expired"):
+        await orchestrator.process_message(session_id, "Message", "user")
+
+
+@pytest.mark.asyncio
+async def test_continue_conversation_records_handoff(orchestrator, mock_state_manager):
+    """Test that auto-continue records handoff."""
+    from src.core.state import AgentMessage
+
+    session_id = "test-session"
+    state = ProjectState(
+        session_id=session_id,
+        requirement="Build a calculator",
+        active_phase="requirements",
+        conversation=[],
+    )
+
+    # Add a message from pm agent so continue_conversation has something to work with
+    state.conversation.append(
+        AgentMessage(
+            agent="pm",
+            role="assistant",
+            content="PRD done",
+            metadata={"action": "produce_prd"},
+        )
+    )
+
+    mock_state_manager.get_state.return_value = state
+    await orchestrator.start_session("Build a calculator")
+
+    # PM returns produce_prd action (which is valid for PM)
+    pm_action = AgentAction(
+        thought="PRD done",
+        action="produce_prd",
+        content="PRD",
+    )
+
+    # Manager returns review action (valid for Manager)
+    manager_action = AgentAction(
+        thought="Reviewing PRD",
+        action="review",
+        content="Looks good",
+    )
+
+    with patch.object(orchestrator.agents["pm"], "process", return_value=pm_action):
+        with patch.object(orchestrator.agents["manager"], "process", return_value=manager_action):
+            with patch.object(orchestrator.router, "should_continue", return_value=True):
+                await orchestrator.continue_conversation(session_id)
+
+    handoffs = orchestrator.get_handoff_history(session_id)
+    # Check for auto_continue handoff
+    auto_handoffs = [h for h in handoffs if h.get("reason") == "auto_continue"]
+    assert len(auto_handoffs) == 1

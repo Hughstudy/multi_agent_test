@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.agents.pm import ProductManagerAgent
-from src.core.state import ProjectState, AgentMessage, AgentAction
+from src.core.state import ProjectState, AgentMessage
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def test_pm_system_prompt(pm_agent):
     assert "Product Manager" in prompt
     assert "clarify" in prompt
     assert "produce_prd" in prompt
-    assert "PRD Structure" in prompt
+    assert "PRD Template" in prompt
 
 
 def test_pm_context_limit(pm_agent):
@@ -143,7 +143,7 @@ async def test_pm_includes_conversation_history(pm_agent, mock_llm_client):
 
     mock_llm_client.structured_completion.return_value = response_dict
 
-    action = await pm_agent.process("User clarified features", state, history)
+    await pm_agent.process("User clarified features", state, history)
 
     mock_llm_client.structured_completion.assert_called_once()
     call_args = mock_llm_client.structured_completion.call_args

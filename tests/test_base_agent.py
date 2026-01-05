@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from src.agents.base import BaseAgent
-from src.core.state import ProjectState, AgentMessage
+from src.core.state import ProjectState
 
 
 class MockAgent(BaseAgent):
