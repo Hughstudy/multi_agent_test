@@ -258,38 +258,6 @@ class SessionRequest(BaseModel):
         return v.strip()
 
 
-class WebSocketMessage(BaseModel):
-    """Message sent over WebSocket."""
-
-    type: Literal[
-        "message",
-        "agent_action",
-        "state_update",
-        "file_update",
-        "error",
-        "complete",
-    ] = Field(description="Message type")
-    data: dict = Field(description="Message data", default_factory=dict)
-    timestamp: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc), description="Message timestamp"
-    )
-
-    @field_validator("data")
-    @classmethod
-    def validate_data_not_empty(cls, v: dict) -> dict:
-        """Validate data is not None.
-
-        Args:
-            v: Data to validate
-
-        Returns:
-            Validated data
-        """
-        if v is None:
-            return {}
-        return v
-
-
 class AgentContext(BaseModel):
     """Compact context for an agent."""
 
@@ -539,9 +507,7 @@ class StateTransitionValidator:
         return True, None
 
     @classmethod
-    def _check_missing_artifacts(
-        cls, state: ProjectState, required: List[str]
-    ) -> List[str]:
+    def _check_missing_artifacts(cls, state: ProjectState, required: List[str]) -> List[str]:
         """
         Check for missing required artifacts.
 
@@ -673,4 +639,3 @@ class StateTransitionValidator:
             issues.append("Tests exist without code files")
 
         return len(issues) == 0, issues
-

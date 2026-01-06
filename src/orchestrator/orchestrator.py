@@ -125,7 +125,9 @@ class Orchestrator:
                     session_id=state.session_id,
                 )
 
-    def _record_handoff(self, session_id: str, from_agent: str, to_agent: str, reason: str = "") -> None:
+    def _record_handoff(
+        self, session_id: str, from_agent: str, to_agent: str, reason: str = ""
+    ) -> None:
         """Record agent handoff for tracking.
 
         Args:
@@ -259,9 +261,7 @@ class Orchestrator:
 
         if self.metrics_collector:
             self.metrics_collector.record_message(session_id, agent_message)
-            self.metrics_collector.record_action(
-                session_id, current_agent, action, response_time
-            )
+            self.metrics_collector.record_action(session_id, current_agent, action, response_time)
 
         # Record handoff if target_agent specified
         if action.target_agent and action.target_agent != current_agent:
@@ -278,9 +278,7 @@ class Orchestrator:
         new_phase = state.active_phase
 
         if self.metrics_collector and old_phase != new_phase:
-            self.metrics_collector.record_phase_transition(
-                session_id, old_phase, new_phase
-            )
+            self.metrics_collector.record_phase_transition(session_id, old_phase, new_phase)
 
         logger.debug(f"Session {session_id}: Agent {current_agent} action {action.action}")
 

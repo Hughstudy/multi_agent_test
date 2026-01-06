@@ -173,9 +173,7 @@ class BaseAgent(ABC):
             return f"\n<state>\n{json.dumps(relevant, indent=2)}\n</state>"
         return ""
 
-    def _build_conversation_section(
-        self, conversation_history: List[AgentMessage]
-    ) -> str:
+    def _build_conversation_section(self, conversation_history: List[AgentMessage]) -> str:
         """Build conversation history section.
 
         Args:
@@ -189,14 +187,10 @@ class BaseAgent(ABC):
 
         # Keep last 3 messages for context window efficiency
         recent = conversation_history[-3:]
-        conversation_text = "\n".join(
-            [f"{msg.agent}: {msg.content}" for msg in recent]
-        )
+        conversation_text = "\n".join([f"{msg.agent}: {msg.content}" for msg in recent])
         return f"\n<conversation>\n{conversation_text}\n</conversation>"
 
-    def _build_collaboration_section(
-        self, collaboration_context: Optional[str]
-    ) -> str:
+    def _build_collaboration_section(self, collaboration_context: Optional[str]) -> str:
         """Build collaboration context section with enhanced formatting.
 
         The collaboration section provides:
@@ -304,9 +298,7 @@ class BaseAgent(ABC):
 
         return "Previous context: " + ", ".join(summary_parts)
 
-    def _create_retry_action(
-        self, error: LLMError, state: ProjectState
-    ) -> AgentAction:
+    def _create_retry_action(self, error: LLMError, state: ProjectState) -> AgentAction:
         """Create action for API/LLM failure with retry suggestion.
 
         Args:
@@ -316,7 +308,9 @@ class BaseAgent(ABC):
         Returns:
             AgentAction suggesting retry
         """
-        attempt_info = f" (attempt {error.attempt})" if hasattr(error, "attempt") and error.attempt else ""
+        attempt_info = (
+            f" (attempt {error.attempt})" if hasattr(error, "attempt") and error.attempt else ""
+        )
         return AgentAction(
             thought=f"LLM API error{attempt_info}: {str(error)}",
             action="clarify",
@@ -349,9 +343,7 @@ class BaseAgent(ABC):
             ),
         )
 
-    def _create_escalation_action(
-        self, error: Exception, state: ProjectState
-    ) -> AgentAction:
+    def _create_escalation_action(self, error: Exception, state: ProjectState) -> AgentAction:
         """Create action for unknown errors with escalation to manager.
 
         Args:

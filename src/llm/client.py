@@ -68,6 +68,7 @@ class LLMClient:
         Raises:
             LLMError: If API call fails after all retries or circuit is open
         """
+
         async def _do_completion():
             response = await self.client.chat.completions.create(
                 model=self.model,
@@ -110,6 +111,7 @@ class LLMClient:
         Raises:
             LLMError: If API call fails, response is invalid, or JSON parsing fails
         """
+
         async def _do_completion():
             response = await self.client.chat.completions.create(
                 model=self.model,

@@ -11,7 +11,7 @@ This document defines the complete architecture, API contracts, and module integ
 3. [Agent Specification](#agent-specification)
 4. [Orchestrator API](#orchestrator-api)
 5. [Module Contracts](#module-contracts)
-6. [Frontend Backend API](#frontend-backend-api)
+6. [CLI Interface](#cli-interface)
 7. [File Output Specification](#file-output-specification)
 8. [Error Handling](#error-handling)
 
@@ -23,33 +23,20 @@ This document defines the complete architecture, API contracts, and module integ
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                       Web Frontend                          │
-│                    (HTML/CSS/JS + WebSocket)                │
+│                      CLI Interface                        │
+│                  (main.py - Interactive)                 │
+│  - Interactive mode: Chat with agents                   │
+│  - Single run mode: Process requirement automatically    │
 └────────────────────────────┬────────────────────────────────┘
-                              │ WebSocket/HTTP
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    FastAPI Backend                          │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │              REST API Endpoints                       │  │
-│  │  - POST /api/chat (start conversation)               │  │
-│  │  - GET /api/state/{session_id} (get state)           │  │
-│  │  - GET /api/files/{session_id} (download files)      │  │
-│  │  - GET /api/metrics (get metrics)                   │  │
-│  └──────────────────────────────────────────────────────┘  │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │           WebSocket Endpoint /ws/chat                │  │
-│  └────────────────────────────┬─────────────────────────┘  │
-└───────────────────────────────┼─────────────────────────────┘
-                                │
-                                ▼
+                           │ Direct API Calls
+                           ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                   Orchestrator                               │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │                    Router                             │  │
 │  │  - Intelligent routing with pattern detection       │  │
-│  │  - Ping-pong prevention                         │  │
-│  │  - Blocked progress detection                     │  │
+│  │  - Ping-pong prevention                            │  │
+│  │  - Blocked progress detection                      │  │
 │  └──────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │                  Flow Manager                         │  │
@@ -61,34 +48,34 @@ This document defines the complete architecture, API contracts, and module integ
                      │
          ┌───────────┼───────────┐
          ▼           ▼           ▼
- ┌─────────────┐ ┌─────────┐ ┌─────────┐
- │    Agents   │ │  State   │ │  LLM    │
- │  PM/MGR/    │ │  Store   │ │ Client  │
- │  ENG/TST    │ │          │ │         │
- │  +Registry  │ │          │ │         │
- │  +Metrics   │ │          │ │         │
- └─────────────┘ └─────────┘ └─────────┘
-       │              │           │
-       └──────────────┼───────────┘
-                      ▼
-               ┌─────────────┐
-               │  File       │
-               │  Writer     │
-               └─────────────┘
-                      │
-                      ▼
-               ┌─────────────────────┐
-               │  Core Services     │
-               │  ├─ Retry Mgr     │
-               │  ├─ Collaboration  │
-               │  └─ Utils         │
-               └─────────────────────┘
+  ┌─────────────┐ ┌─────────┐ ┌─────────┐
+  │    Agents   │ │  State   │ │  LLM    │
+  │  PM/MGR/    │ │  Store   │ │ Client  │
+  │  ENG/TST    │ │          │ │         │
+  │  +Registry  │ │          │ │         │
+  │  +Metrics   │ │          │ │         │
+  └─────────────┘ └─────────┘ └─────────┘
+        │              │           │
+        └──────────────┼───────────┘
+                       ▼
+                ┌─────────────┐
+                │  File       │
+                │  Writer     │
+                └─────────────┘
+                       │
+                       ▼
+                ┌─────────────────────┐
+                │  Core Services     │
+                │  ├─ Retry Mgr     │
+                │  ├─ Collaboration  │
+                │  └─ Utils         │
+                └─────────────────────┘
 ```
 
 ### Module Dependencies
 
 ```
-main.py
+main.py (CLI Interface)
   ├─> orchestrator.orchestrator
   │     ├─> agents.base (import all agents)
   │     ├─> agents.registry (agent metadata)
@@ -99,8 +86,7 @@ main.py
   │     ├─> core.state
   │     ├─> core.retry (retry management)
   │     └─> llm.client
-  ├─> output.writer
-  └─> core.state
+  └─> output.writer
 
 agents.base
   ├─> llm.client
@@ -814,8 +800,8 @@ class LLMClient:
 
         Configuration is loaded from environment variables via get_settings():
         - openai_api_key: DeepSeek API key
-        - openai_base_url: API base URL (default: https://api.deepseek.com)
-        - model_name: Model name to use (default: deepseek-chat)
+        - openai_base_url: API base URL (default: https://openrouter.ai/api/v1)
+        - model_name: Model name to use (default: qwen/qwen3-coder:free)
         """
         pass
     
@@ -1200,191 +1186,132 @@ class FileWriter:
 
 ---
 
-## Frontend Backend API
+## CLI Interface
 
-### REST Endpoints
+The system provides a simple command-line interface for interacting with the multi-agent system.
 
-#### POST /api/chat
-Start a new chat session.
+### Running the CLI
 
-**Request:**
-```json
-{
-  "requirement": "Build a REST API for task management"
-}
+#### Interactive Mode
+Start an interactive session to chat with agents:
+
+```bash
+python main.py
 ```
 
-**Request Model:** `SessionRequest`
+In interactive mode:
+- Enter your requirements to start a session
+- Agents will collaborate automatically
+- Type messages to provide clarification or feedback
+- Type 'quit', 'exit', or 'q' to exit
 
-**Response:**
-```json
-{
-  "session_id": "uuid-string",
-  "state": {
-    "requirement": "Build a REST API for task management",
-    "active_phase": "requirements",
-    "needs_clarification": false
-  },
-  "first_message": {
-    "agent": "pm",
-    "content": "I understand you want a REST API...",
-    "timestamp": "2026-01-01T12:00:00Z"
-  }
-}
+#### Single Run Mode
+Process a single requirement automatically:
+
+```bash
+python main.py "Build a REST API for task management"
 ```
 
-#### GET /api/state/{session_id}
-Get current state of a session.
+In single run mode:
+- Starts a session with the provided requirement
+- Agents collaborate automatically until completion
+- Displays all agent responses
+- Shows final summary
 
-**Response:**
-```json
-{
-  "session_id": "uuid-string",
-  "requirement": "...",
-  "prd": "...",
-  "architecture": "...",
-  "code_files": {"src/main.py": "..."},
-  "tests": {"tests/test_main.py": "..."},
-  "conversation": [...],
-  "active_phase": "implementation",
-  "needs_clarification": false
-}
+### CLI Output Format
+
+The CLI displays agent interactions in a structured format:
+
+```
+================================================================================
+🔵 Product Manager - 📝 Producing PRD
+================================================================================
+
+💭 Thought: The user wants a REST API for task management. I should ask about specific features.
+
+I understand you want a REST API for task management. To create a comprehensive PRD, I need to understand:
+
+1. What features do you need? (e.g., task creation, updates, deletion, filtering)
+2. Do you need user authentication?
+3. Any specific requirements for task attributes?
+
+================================================================================
+📁 Files Created/Updated:
+================================================================================
+  📝 PRD.md (150 lines, 2345 chars)
+
+================================================================================
+📋 Next Steps:
+================================================================================
+  • Review the PRD
+  • Provide additional requirements if needed
+
+================================================================================
 ```
 
-#### POST /api/message
-Send a message to continue conversation.
+### Agent Indicators
 
-**Request:**
-```json
-{
-  "session_id": "uuid-string",
-  "message": "Yes, I want full CRUD operations"
-}
+Each agent has a distinct visual indicator:
+- 🔵 Product Manager (PM)
+- 🟢 Technical Manager
+- 🟠 Software Engineer
+- 🟣 QA Tester
+
+### Action Types
+
+Agents display their current action with emojis:
+- 📝 produce_prd - Creating Product Requirements Document
+- 🏗️ design_architecture - Designing system architecture
+- 💻 write_code - Writing Python code
+- 🧪 write_tests - Creating pytest tests
+- 👀 review_code - Reviewing code quality
+- 🤝 handoff - Handing off to another agent
+- ❓ ask_question - Asking for clarification
+- ✅ approve - Approving work
+- 🐛 report_issues - Reporting bugs
+- 🔧 request_fixes - Requesting fixes
+- 🎉 complete - Project complete
+
+### Session Summary
+
+When a session completes, the CLI displays a summary:
+
+```
+================================================================================
+🎉 Session Complete!
+================================================================================
+Session ID: abc123-def456-ghi789
+Total Files Generated: 5
+  - Code Files: 2
+  - Test Files: 2
+  - Documentation: 1
+================================================================================
+Generated Files:
+  🐍 src/main.py
+  🐍 src/task_api.py
+  🧪 tests/test_main.py
+  🧪 tests/test_task_api.py
+  📝 PRD.md
+================================================================================
 ```
 
-**Response:**
-```json
-{
-  "action": {
-    "thought": "...",
-    "action": "produce_prd",
-    "content": "...",
-    "target_agent": "manager"
-  }
-}
+### Error Handling
+
+The CLI provides clear error messages when issues occur:
+
+```
+❌ Error: Failed to start session: Invalid API key
+Please check your .env configuration.
 ```
 
-#### GET /api/files/{session_id}
-Get all generated files.
+### Auto-Continue Behavior
 
-**Response:**
-```json
-{
-  "files": [
-    {
-      "path": "prd.md",
-      "content": "...",
-      "type": "document"
-    },
-    {
-      "path": "src/main.py",
-      "content": "...",
-      "type": "code"
-    }
-  ]
-}
-```
+The CLI automatically continues conversations between agents unless:
+- An agent asks a question to the user
+- The workflow is complete
+- An error occurs
 
-#### GET /api/files/{session_id}/download
-Download all files as zip.
-
-**Response:** ZIP file
-
-### WebSocket Endpoint
-
-#### /ws/chat
-Real-time chat connection.
-
-**Connection URL:** `ws://localhost:8000/ws/chat?session_id=uuid-string`
-
-**Client → Server Messages:**
-```json
-{
-  "type": "message",
-  "data": {
-    "message": "User input"
-  }
-}
-```
-
-**Server → Client Messages:**
-
-1. Agent Message:
-```json
-{
-  "type": "message",
-  "data": {
-    "agent": "pm",
-    "content": "Agent response",
-    "timestamp": "2026-01-01T12:00:00Z"
-  }
-}
-```
-
-2. Agent Action:
-```json
-{
-  "type": "agent_action",
-  "data": {
-    "action": "produce_prd",
-    "target_agent": "manager",
-    "content": "...",
-    "file_updates": {}
-  }
-}
-```
-
-3. State Update:
-```json
-{
-  "type": "state_update",
-  "data": {
-    "active_phase": "architecture",
-    "prd": "..."
-  }
-}
-```
-
-4. File Update:
-```json
-{
-  "type": "file_update",
-  "data": {
-    "filepath": "prd.md",
-    "content": "..."
-  }
-}
-```
-
-5. Complete:
-```json
-{
-  "type": "complete",
-  "data": {
-    "session_id": "uuid-string"
-  }
-}
-```
-
-6. Error:
-```json
-{
-  "type": "error",
-  "data": {
-    "message": "Error description"
-  }
-}
-```
+You can interrupt auto-continue by pressing Ctrl+C to provide feedback.
 
 ---
 
@@ -1702,6 +1629,6 @@ Supported retry strategies:
 
 ---
 
-**Document Version:** 2.0
-**Last Updated:** 2026-01-05
-**Status:** Enhanced with retry management, collaboration, and metrics modules
+**Document Version:** 3.0
+**Last Updated:** 2026-01-06
+**Status:** Removed FastAPI/Web frontend, added CLI interface

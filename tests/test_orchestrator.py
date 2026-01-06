@@ -200,7 +200,7 @@ async def test_process_message_updates_phase(orchestrator, mock_state_manager):
     )
 
     with patch.object(orchestrator.flow_manager, "update_phase", return_value="architecture"):
-        with patch.object(orchestrator.agents["engineer"], "process", return_value=action):
+        with patch.object(orchestrator.agents["engineer"], "process", new_callable=AsyncMock, return_value=action):
             await orchestrator.process_message(session_id, "Design it", "user")
 
             orchestrator.flow_manager.update_phase.assert_called_once()
@@ -225,7 +225,7 @@ async def test_process_message_with_file_updates(orchestrator, mock_state_manage
         file_updates={"main.py": "code", "models.py": "models"},
     )
 
-    with patch.object(orchestrator.agents["engineer"], "process", return_value=action):
+    with patch.object(orchestrator.agents["engineer"], "process", new_callable=AsyncMock, return_value=action):
         await orchestrator.process_message(session_id, "Write code", "user")
 
     mock_state_manager.update_state.assert_called_once()

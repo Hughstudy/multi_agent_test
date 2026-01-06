@@ -1,5 +1,15 @@
 # Multi-Agent Orchestrator for Software Development
 
+## Documentation Links
+
+- **[README.md](doc/README.md)** - Project overview and introduction
+- **[SPEC.md](doc/SPEC.md)** - Detailed architecture and API specifications
+- **[PROGRESS.md](doc/PROGRESS.md)** - Implementation progress tracking
+- **[API_VERIFICATION.md](doc/API_VERIFICATION.md)** - API verification documentation
+- **[MEMORY_VERIFICATION.md](doc/MEMORY_VERIFICATION.md)** - Memory system verification
+- **[FRONTEND_BACKEND_ALIGNMENT.md](doc/FRONTEND_BACKEND_ALIGNMENT.md)** - Frontend-backend alignment documentation
+- **[FINAL_VERIFICATION.md](doc/FINAL_VERIFICATION.md)** - Final verification and testing results
+
 ## Project Overview
 
 A production-ready PoC multi-agent system that simulates a complete software development team. The system uses role-playing agents (PM, Manager, Engineer, Tester) to collaboratively transform user requirements into tested, production-ready Python code.
@@ -33,8 +43,8 @@ This project demonstrates:
 - Integration tests validate complete workflows
 
 ### 4. Documentation-First Development
-- SPEC.md defines all APIs and module contracts
-- PROGRESS.md tracks implementation status
+- [SPEC.md](doc/SPEC.md) defines all APIs and module contracts
+- [PROGRESS.md](doc/PROGRESS.md) tracks implementation status
 - Update docs before/after code changes
 - Architecture decisions must be documented
 
@@ -84,7 +94,7 @@ This project demonstrates:
 
 - **Language**: Python 3.11+
 - **Package Manager**: uv
-- **LLM**: DeepSeek V3.2 (`deepseek-chat`)
+- **LLM**: Qwen 3 (`qwen/qwen3-coder:free`)
 - **Web Framework**: FastAPI
 - **Frontend**: Vanilla JavaScript + HTML/CSS
 - **Testing**: pytest, pytest-asyncio
@@ -92,19 +102,26 @@ This project demonstrates:
 
 ## Development Workflow
 
-1. **Planning**: Update SPEC.md with new APIs/contracts
-2. **Implementation**: Write code following SPEC.md
+1. **Planning**: Update [SPEC.md](doc/SPEC.md) with new APIs/contracts
+2. **Implementation**: Write code following [SPEC.md](doc/SPEC.md)
 3. **Testing**: Write tests, run pytest
-4. **Tracking**: Update PROGRESS.md with completion status
+4. **Tracking**: Update [PROGRESS.md](doc/PROGRESS.md) with completion status
 5. **Review**: Validate against architecture principles
 
 ## Project Structure
 
 ```
 role_agent/
-├── AGENTS.md          # This file - project overview
-├── SPEC.md            # Detailed architecture and API specs
-├── PROGRESS.md        # Implementation progress tracking
+├── AGENTS.md          # Soft link to CLAUDE.md - AI assistant instructions
+├── CLAUDE.md          # AI assistant instructions (this file)
+├── doc/               # Project documentation
+│   ├── README.md      # Project overview
+│   ├── SPEC.md        # Architecture and API specs
+│   ├── PROGRESS.md    # Implementation progress
+│   ├── API_VERIFICATION.md
+│   ├── MEMORY_VERIFICATION.md
+│   ├── FRONTEND_BACKEND_ALIGNMENT.md
+│   └── FINAL_VERIFICATION.md
 ├── pyproject.toml     # UV package configuration
 ├── src/
 │   ├── main.py        # FastAPI application entry
@@ -181,12 +198,12 @@ uv run pytest tests/ -v --cov=src
 - ✅ Simple web frontend with real-time updates
 - ✅ Complete workflow from requirement to tested code
 - ✅ Test coverage >80%
-- ✅ Full documentation (SPEC.md, PROGRESS.md)
+- ✅ Full documentation ([SPEC.md](doc/SPEC.md), [PROGRESS.md](doc/PROGRESS.md))
 
 ## Contributing
 
-1. Read and understand SPEC.md before making changes
-2. Update PROGRESS.md before starting implementation
+1. Read and understand [SPEC.md](doc/SPEC.md) before making changes
+2. Update [PROGRESS.md](doc/PROGRESS.md) before starting implementation
 3. Write tests for new features
 4. Follow code quality standards
 5. Update documentation as needed

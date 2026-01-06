@@ -17,7 +17,9 @@ class CollaborationContext:
         """Initialize collaboration context."""
         self.agent_contributions: Dict[str, List[str]] = {}
         self.handoff_chain: List[tuple[str, str, str]] = []  # (from, to, reason)
-        self.artifact_trace: List[tuple[str, str, datetime]] = []  # (agent, artifact_type, timestamp)
+        self.artifact_trace: List[
+            tuple[str, str, datetime]
+        ] = []  # (agent, artifact_type, timestamp)
 
     def add_contribution(self, agent: str, contribution: str) -> None:
         """Record agent contribution.
@@ -64,9 +66,16 @@ class CollaborationContext:
             # Show last 5 handoffs for brevity
             recent_handoffs = self.handoff_chain[-5:]
             for i, (from_agent, to_agent, reason) in enumerate(recent_handoffs, 1):
-                from_meta = get_agent_metadata(from_agent)
-                to_meta = get_agent_metadata(to_agent)
-                lines.append(f"  {i}. {from_meta.name} → {to_meta.name} (action: {reason})")
+                # Skip user in collaboration display
+                if from_agent == "user" or to_agent == "user":
+                    continue
+                try:
+                    from_meta = get_agent_metadata(from_agent)
+                    to_meta = get_agent_metadata(to_agent)
+                    lines.append(f"  {i}. {from_meta.name} → {to_meta.name} (action: {reason})")
+                except KeyError:
+                    # Skip if agent role not recognized (e.g., "user")
+                    continue
             lines.append("")
 
         # Add artifact timeline
@@ -257,7 +266,9 @@ def build_agent_handoff_note(
     return "\n".join(lines)
 
 
-def validate_agent_handoff(from_agent: str, to_agent: str, state: ProjectState) -> tuple[bool, Optional[str]]:
+def validate_agent_handoff(
+    from_agent: str, to_agent: str, state: ProjectState
+) -> tuple[bool, Optional[str]]:
     """Validate if a handoff is appropriate given current state.
 
     Args:

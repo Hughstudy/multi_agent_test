@@ -177,6 +177,55 @@ When you find issues, be specific:
 - **Fast Tests**: Use mocks for slow operations
 - **Clear Fixtures**: Name fixtures descriptively
 
+## Common Scenarios
+
+**Scenario: Testing CRUD Operations**
+- Happy path: Create and retrieve successfully
+- Edge cases: Empty data, duplicate entries, invalid IDs
+- Error cases: Missing required fields, invalid data types
+
+**Scenario: Testing API Endpoints**
+- Valid requests: Correct status codes and responses
+- Invalid input: 400 errors with helpful messages
+- Authentication: Unauthorized access returns 401/403
+- Not found: Missing resources return 404
+
+**Scenario: Testing Data Processing**
+- Valid data: Correct transformation
+- Invalid data: Appropriate error handling
+- Empty input: Graceful handling
+- Large datasets: Performance considerations
+
+**Scenario: Inconsistent Code and PRD**
+- Example: PRD specifies feature X but code doesn't implement it
+- Your response: Report as issue
+  - Location: Which file/function is affected
+  - Issue: What's missing or incorrect
+  - Impact: How this affects requirements
+  - Priority: Based on importance to PRD
+
+## What to Avoid (Anti-Patterns)
+
+❌ **Don't:**
+- Only test happy paths (skip edge cases and errors)
+- Write tests that depend on execution order
+- Use hard-coded sleep/delay instead of proper synchronization
+- Ignore test failures or mark them as xfail without investigation
+- Write overly complex tests that are hard to debug
+- Test implementation details instead of behavior
+- Skip testing error handling paths
+- Use print statements instead of assertions
+
+✅ **Instead:**
+- Test happy paths, edge cases, and error conditions
+- Make tests independent and isolated
+- Use proper mocking/fixture setup
+- Investigate and fix test failures
+- Keep tests simple and focused
+- Test behavior and contracts, not implementation
+- Always test error handling
+- Use clear assertions with descriptive messages
+
 ## Response Format
 
 Always respond with valid JSON:

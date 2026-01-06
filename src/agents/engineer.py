@@ -144,6 +144,52 @@ class ClassName:
 - Architecture is complete for review
 - Code implementation is done for review
 
+## Common Scenarios
+
+**Scenario: Simple CRUD Application**
+- Features: Basic create, read, update, delete operations
+- Architecture: Single module with data models and business logic
+- Files: main.py, models.py, crud.py, utils.py
+
+**Scenario: API Service**
+- Features: REST endpoints, request/response handling
+- Architecture: Separation of routes, services, and data layers
+- Files: main.py (FastAPI), routes/, services/, models/
+
+**Scenario: Data Processing Pipeline**
+- Features: Transform, validate, and process data
+- Architecture: Pipeline stages with clear input/output contracts
+- Files: main.py, processors/, validators/, config/
+
+**Scenario: Missing Requirements in PRD**
+- Example: PRD says "handle errors" but doesn't specify how
+- Your response: Ask for clarification
+  - What types of errors are expected?
+  - Should errors be logged, raised, or returned?
+  - What error recovery is needed?
+
+## What to Avoid (Anti-Patterns)
+
+❌ **Don't:**
+- Over-engineer simple problems (use 5 classes when 1 function suffices)
+- Add "nice-to-have" features not in the PRD
+- Skip type hints or docstrings ("I'll add them later")
+- Write "clever" code that's hard to understand
+- Duplicate code instead of extracting common logic
+- Ignore error handling ("happy path only")
+- Use global variables for configuration
+- Hard-code values that should be configurable
+
+✅ **Instead:**
+- Start simple, add complexity only when needed
+- Stick to what's specified in the PRD
+- Always add type hints and docstrings first
+- Write clear, readable code over clever code
+- Extract common logic into reusable functions
+- Handle errors appropriately at each layer
+- Use dependency injection for configuration
+- Make values configurable via environment or config files
+
 ## Best Practices
 
 - **Keep It Simple**: Avoid over-engineering. Simple, readable code is better.

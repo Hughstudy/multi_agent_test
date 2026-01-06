@@ -11,11 +11,11 @@ A production-ready PoC multi-agent system that simulates a complete software dev
   - 🟣 QA Tester - Code review and pytest test generation
 
 - **Claude Skills-Inspired Architecture**: Compact, focused agents with structured responses
-- **Real-Time Communication**: WebSocket-based live updates
+- **Simple CLI Interface**: Interactive chat mode and single-run automation
 - **Context Management**: Automatic compression to stay within token limits
 - **Feature-Based Organization**: Production-ready code structure
 - **TDD Approach**: Tests generated alongside code
-- **Web Interface**: Simple, intuitive UI for monitoring progress
+- **Auto-Continue**: Agents collaborate automatically until completion or user intervention
 
 ## Architecture
 
@@ -55,37 +55,74 @@ Create a `.env` file in project root:
 
 ```env
 OPENAI_API_KEY=your_deepseek_api_key_here
-OPENAI_BASE_URL=https://api.deepseek.com
-OPENAI_MODEL=deepseek-chat
-PORT=8000
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+OPENAI_MODEL=qwen/qwen3-coder:free
 LOG_LEVEL=INFO
 ```
 
 ### Running the Application
 
-```bash
-# Start FastAPI server
-uv run uvicorn src.main:app --reload --port 8000
+#### Interactive Mode (Recommended)
 
-# Open web interface
-open http://localhost:8000/static/index.html
-```
-
-Or use Python directly:
+Start an interactive chat session with agents:
 
 ```bash
-uv run python -m src.main
+python main.py
 ```
+
+In interactive mode:
+- Enter your requirements to start a development session
+- Agents will collaborate automatically
+- Type messages to provide clarification or feedback
+- Type 'quit', 'exit', or 'q' to exit
+
+#### Single Run Mode
+
+Process a requirement automatically without interaction:
+
+```bash
+python main.py "Build a REST API for task management"
+```
+
+This mode:
+- Starts a session with the provided requirement
+- Agents collaborate automatically until completion
+- Displays all agent responses
+- Shows final summary with generated files
 
 ## Usage
 
-### Web Interface
+### Interactive Mode
 
-1. Open `http://localhost:8000/static/index.html` in your browser
-2. Describe what you want to build in the input field
-3. Click "Send" to start the development process
-4. Watch as agents collaborate in real-time
-5. Download generated code as a zip file when complete
+```bash
+python main.py
+```
+
+Then enter your requirement:
+
+```
+👤 You: Build a REST API for task management with CRUD operations
+```
+
+The agents will:
+1. 🔵 PM asks clarifying questions and creates a PRD
+2. 🟢 Manager reviews and approves the PRD
+3. 🟠 Engineer designs architecture and writes Python code
+4. 🟣 Tester reviews code and generates pytest tests
+5. 🟢 Manager approves and marks the project complete
+
+You can:
+- Answer questions when agents ask for clarification
+- Provide feedback at any point
+- Type 'quit' to exit
+
+### Single Run Mode
+
+```bash
+python main.py "Build a REST API for task management with CRUD operations"
+```
+
+This runs the entire workflow automatically from start to completion.
 
 ### Example Request
 
@@ -104,21 +141,7 @@ The agents will:
 4. 🟣 Tester reviews code and generates pytest tests
 5. 🟢 Manager approves and marks the project complete
 
-### API Endpoints
-
-#### REST API
-
-- `POST /api/chat` - Start a new development session
-- `GET /api/state/{session_id}` - Get current project state
-- `POST /api/message` - Send a message to continue conversation
-- `GET /api/files/{session_id}` - Get all generated files
-- `GET /api/files/{session_id}/download` - Download files as ZIP
-
-#### WebSocket
-
-- `WS /ws/chat` - Real-time updates for conversations, state changes, and file generation
-
-See `SPEC.md` for detailed API documentation.
+See `SPEC.md` for detailed architecture and API documentation.
 
 ## Testing
 
@@ -158,39 +181,35 @@ uv run black src/
 
 ```
 role_agent/
+├── main.py               # CLI interface entry point
 ├── src/
-│   ├── main.py              # FastAPI application entry point
-│   ├── config.py            # Configuration management
-│   ├── core/                # Core infrastructure
-│   │   ├── state.py        # Pydantic models (ProjectState, AgentMessage, etc.)
+│   ├── config.py         # Configuration management
+│   ├── core/            # Core infrastructure
+│   │   ├── state.py     # Pydantic models (ProjectState, AgentMessage, etc.)
 │   │   ├── context_manager.py # Context compression and management
-│   │   └── exceptions.py   # Custom exceptions
-│   ├── llm/                # LLM client
-│   │   └── client.py       # DeepSeek API integration
-│   ├── agents/             # Role-playing agents
-│   │   ├── base.py        # BaseAgent abstract class
-│   │   ├── pm.py          # Product Manager
-│   │   ├── manager.py     # Technical Manager
-│   │   ├── engineer.py    # Software Engineer
-│   │   └── tester.py      # QA Tester
-│   ├── orchestrator/       # Orchestration logic
+│   │   └── exceptions.py # Custom exceptions
+│   ├── llm/             # LLM client
+│   │   └── client.py    # DeepSeek API integration
+│   ├── agents/          # Role-playing agents
+│   │   ├── base.py      # BaseAgent abstract class
+│   │   ├── pm.py        # Product Manager
+│   │   ├── manager.py   # Technical Manager
+│   │   ├── engineer.py  # Software Engineer
+│   │   └── tester.py    # QA Tester
+│   ├── orchestrator/    # Orchestration logic
 │   │   ├── orchestrator.py # Main orchestrator
-│   │   ├── router.py      # Dynamic agent routing
+│   │   ├── router.py    # Dynamic agent routing
 │   │   └── flow_manager.py # Phase management
-│   └── output/            # File generation
-│       └── writer.py      # FileWriter class
-├── static/                # Frontend files
-│   ├── index.html         # Web UI
-│   ├── styles.css         # Styling
-│   └── app.js            # JavaScript logic
-├── tests/                # Test suite
-│   ├── test_*.py        # Unit and integration tests
-│   └── conftest.py      # Shared fixtures
-├── AGENTS.md            # Project overview and architecture
-├── SPEC.md              # Detailed API and architecture specs
-├── PROGRESS.md          # Implementation progress tracking
-├── pyproject.toml       # UV package configuration
-└── README.md            # This file
+│   └── output/         # File generation
+│       └── writer.py    # FileWriter class
+├── tests/             # Test suite
+│   ├── test_*.py      # Unit and integration tests
+│   └── conftest.py    # Shared fixtures
+├── AGENTS.md         # Project overview and architecture
+├── SPEC.md          # Detailed API and architecture specs
+├── PROGRESS.md      # Implementation progress tracking
+├── pyproject.toml   # UV package configuration
+└── README.md        # This file
 ```
 
 ## Output Structure
@@ -216,7 +235,7 @@ output/{session_id}/
 
 ### LLM Client
 
-- **Model**: `deepseek-chat` (DeepSeek V3.2)
+- **Model**: `qwen/qwen3-coder:free` (DeepSeek V3.2)
 - **Temperature**: 0.7 (balanced creativity)
 - **Max Tokens**: 2000 per response
 - **Context Limit**: 2000 tokens per agent
@@ -242,14 +261,14 @@ output/{session_id}/
 **Issue**: "API key not found"
 - **Solution**: Ensure `.env` file exists with `OPENAI_API_KEY` set
 
-**Issue**: WebSocket connection fails
-- **Solution**: Check that the server is running on the correct port (default: 8000)
-
 **Issue**: Tests fail with import errors
 - **Solution**: Run `uv sync` to install dependencies
 
 **Issue**: LLM timeouts
 - **Solution**: Check network connection and DeepSeek API status
+
+**Issue**: Agents ask too many questions
+- **Solution**: Be more specific in your initial requirements
 
 ### Debug Mode
 
@@ -275,4 +294,4 @@ MIT License - See LICENSE file for details.
 
 - Inspired by Anthropic's Claude Skills architecture
 - Uses OpenAI-compatible DeepSeek API
-- Built with FastAPI, Pydantic, and pytest
+- Built with Pydantic, asyncio, and pytest

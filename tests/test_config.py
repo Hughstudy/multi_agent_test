@@ -56,8 +56,8 @@ def test_settings_defaults():
     os.environ["OPENAI_API_KEY"] = "test-key"
     settings = Settings()
 
-    assert settings.openai_base_url == "https://api.deepseek.com"
-    assert settings.model_name == "deepseek-chat"
+    assert settings.openai_base_url == "https://openrouter.ai/api/v1"
+    assert settings.model_name == "qwen/qwen3-coder:free"
     assert settings.host == "0.0.0.0"
     assert settings.port == 8000
     assert settings.reload is True

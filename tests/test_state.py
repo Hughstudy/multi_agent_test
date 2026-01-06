@@ -7,7 +7,6 @@ from src.core.state import (
     AgentAction,
     ProjectState,
     SessionRequest,
-    WebSocketMessage,
     AgentContext,
 )
 
@@ -99,17 +98,6 @@ def test_session_request_empty_requirement():
     """Test that empty requirement raises error."""
     with pytest.raises(Exception):
         SessionRequest(requirement="")
-
-
-def test_websocket_message_types():
-    """Test WebSocket message types."""
-    msg1 = WebSocketMessage(type="message", data={"content": "test"})
-    msg2 = WebSocketMessage(type="agent_action", data={"action": "produce_prd"})
-    msg3 = WebSocketMessage(type="state_update", data={"phase": "architecture"})
-
-    assert msg1.type == "message"
-    assert msg2.type == "agent_action"
-    assert msg3.type == "state_update"
 
 
 def test_agent_context_creation():

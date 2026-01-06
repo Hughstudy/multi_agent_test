@@ -15,16 +15,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # DeepSeek API Configuration
-    openai_api_key: str = Field(..., description="DeepSeek API key", alias="OPENAI_API_KEY")
+    # LLM API Configuration (supports DeepSeek, OpenRouter, and other OpenAI-compatible APIs)
+    openai_api_key: str = Field(..., description="API key for LLM provider", alias="OPENAI_API_KEY")
     openai_base_url: str = Field(
-        default="https://api.deepseek.com",
+        default="https://openrouter.ai/api/v1",
         description="OpenAI-compatible API base URL",
         alias="OPENAI_BASE_URL",
     )
     model_name: str = Field(
-        default="deepseek-chat",
-        description="Model name to use",
+        default="qwen/qwen3-coder:free",
+        description="Model name to use. For OpenRouter: qwen/qwen3-coder:free, qwen/qwen3-coder:freedeepseek-coder, google/gemma-7b-it:free, etc. For DeepSeek: qwen/qwen3-coder:free, deepseek-coder",
         alias="MODEL_NAME",
     )
 
