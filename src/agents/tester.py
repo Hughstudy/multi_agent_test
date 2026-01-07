@@ -67,17 +67,6 @@ class QATesterAgent(BaseAgent):
   - test_main.py        # Main entry point tests
   - test_[module].py    # Module-specific tests
 
-### Test Template
-
-Tests for [module_name].
-
-import pytest
-from [module] import ClassOrFunction
-
-
-class TestClassName:
-    \"\"\"Test suite for ClassName.\"\"\"
-
     def setup_method(self):
         \"\"\"Setup test fixtures before each test.\"\"\"
         self.instance = ClassOrFunction()

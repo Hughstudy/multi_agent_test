@@ -89,7 +89,7 @@ class SessionMetrics:
 class MetricsCollector:
     """Collects and analyzes agent metrics."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize metrics collector."""
         self._session_metrics: Dict[str, SessionMetrics] = {}
         self._global_metrics: Dict[str, Any] = {

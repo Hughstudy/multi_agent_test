@@ -81,23 +81,7 @@ class SoftwareEngineerAgent(BaseAgent):
 ## Implementation Notes
 [Any important implementation considerations]
 
-## Code Template
 
-Module docstring describing purpose.
-
-from typing import List, Optional
-import logging
-
-logger = logging.getLogger(__name__)
-
-
-class ClassName:
-    \"\"\"Brief class description.
-
-    More detailed description if needed.
-    \"\"\"
-
-    def __init__(self, param: str) -> None:
         \"\"\"Initialize ClassName.
 
         Args:

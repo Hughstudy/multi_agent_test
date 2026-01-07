@@ -8,7 +8,7 @@ from src.config import get_settings
 class ContextManager:
     """Manages context compression for agents."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize context manager."""
         settings = get_settings()
         self.context_limit = settings.context_limit

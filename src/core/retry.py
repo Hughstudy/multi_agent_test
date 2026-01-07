@@ -103,7 +103,7 @@ class DefaultRetryPolicy(RetryPolicy):
         "network",
     )
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._failure_counts: dict[str, int] = {}
 
     def should_retry(
